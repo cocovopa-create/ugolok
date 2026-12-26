@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="ru" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Наш уголок</title>
+  <meta name="description" content="Общий виджет отношений для двоих">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#F7EEF4">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Наш уголок">
+
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+
+  <script>
+    // Тему ставим до отрисовки страницы, чтобы экран не мигал
+    try {
+      var theme = JSON.parse(localStorage.getItem('ugolok.theme'));
+      if (theme) document.documentElement.dataset.theme = theme;
+    } catch (e) {}
+  </script>
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <noscript>Для работы приложения нужен JavaScript.</noscript>
+
+  <!-- ===== Загрузка и ошибки запуска ===== -->
+  <section id="screen-splash" class="gate">
+    <div class="gate-box">
+      <div class="gate-mark" aria-hidden="true">&#9829;&#xFE0E;</div>
+      <p id="splash-text">Открываем ваш уголок…</p>
+      <button id="splash-retry" class="btn btn-primary" type="button" hidden>Попробовать снова</button>
+    </div>
+  </section>
+
+  <!-- ===== Вход в Firebase (один раз на устройстве) ===== -->
+  <section id="screen-auth" class="gate" hidden>
+    <form id="auth-form" class="gate-box">
+      <h1>Подключить это устройство</h1>
+      <p class="muted">Войди аккаунтом, созданным в Firebase. Это нужно один раз.</p>
+      <label class="field">Email
+        <input id="auth-email" type="email" autocomplete="username" required>
+      </label>
+      <label class="field">Пароль
+        <input id="auth-password" type="password" autocomplete="current-password" required>
+      </label>
+      <p id="auth-error" class="error" role="alert"></p>
+      <button class="btn btn-primary" type="submit">Войти</button>
+    </form>
+  </section>
+
+  <!-- ===== Замок с PIN-кодом ===== -->
+  <section id="screen-lock" class="gate" hidden aria-labelledby="pin-title">
+    <div class="gate-box">
+      <h1 id="pin-title">Введи PIN</h1>
+      <p id="pin-hint" class="muted"></p>
+      <div id="pin-dots" class="pin-dots" aria-live="polite"></div>
+      <p id="pin-error" class="error" role="alert"></p>
+      <div id="keypad" class="keypad">
+        <button type="button" data-key="1">1</button>
+        <button type="button" data-key="2">2</button>
+        <button type="button" data-key="3">3</button>
+        <button type="button" data-key="4">4</button>
+        <button type="button" data-key="5">5</button>
+        <button type="button" data-key="6">6</button>
+        <button type="button" data-key="7">7</button>
+        <button type="button" data-key="8">8</button>
+        <button type="button" data-key="9">9</button>
+        <button type="button" data-key="back" aria-label="Стереть">⌫</button>
+        <button type="button" data-key="0">0</button>
+        <button type="button" data-key="ok" aria-label="Готово">✓</button>
+      </div>
+      <button id="pin-secondary" class="btn btn-link" type="button" hidden></button>
+    </div>
+  </section>
+
+  <!-- ===== Выбор профиля на устройстве ===== -->
+  <section id="screen-role" class="gate" hidden>
+    <div class="gate-box">
+      <h1>Чьё это устройство?</h1>
+      <p class="muted">Выбор запомнится. Поменять можно в настройках.</p>
+      <button type="button" class="role-btn who-p1" data-role="p1">
+        <span data-name="p1">Профиль 1</span>
+        <small>Профиль 1</small>
+      </button>
+      <button type="button" class="role-btn who-p2" data-role="p2">
+        <span data-name="p2">Профиль 2</span>
+        <small>Профиль 2</small>
+      </button>
+    </div>
+  </section>
+
+  <!-- ===== Само приложение ===== -->
+  <div id="app" hidden>
+    <header class="topbar">
+      <p class="couple">
+        <span class="who-p1" data-name="p1"></span>
+        <i aria-hidden="true">&#9829;&#xFE0E;</i>
+        <span class="who-p2" data-name="p2"></span>
+      </p>
+      <div class="topbar-side">
+        <span id="sync-status" class="sync"></span>
+        <button id="lock-now" class="icon-btn" type="button" aria-label="Заблокировать">🔒</button>
+      </div>
+    </header>
+
+    <main>
+      <!-- ---------- Дом ---------- -->
+      <section id="tab-home" class="tab">
+        <div class="hero">
+          <p id="celebrate" class="celebrate" hidden></p>
+
+          <div id="hero-count">
+            <p class="hero-lead">Мы вместе</p>
+            <p id="days-num" class="days">0</p>
+            <p id="days-word" class="days-word">дней</p>
+            <p class="clock" aria-label="Часы, минуты, секунды">
+              <span id="c-h">00</span><i>:</i><span id="c-m">00</span><i>:</i><span id="c-s">00</span>
+            </p>
+            <p id="since" class="muted"></p>
+          </div>
+
+          <div id="hero-empty" class="hero-empty" hidden>
+            <h2 id="hero-empty-title">Когда всё началось?</h2>
+            <p id="hero-empty-text" class="muted"></p>
+            <button type="button" class="btn btn-primary" data-goto="settings" data-focus="set-start">Указать дату</button>
+          </div>
+        </div>
+
+        <!-- красная нить до ближайшей круглой даты -->
+        <div id="thread-block" class="thread-block">
+          <svg class="thread" viewBox="0 0 300 40" aria-hidden="true">
+            <path class="thread-future" d="M8 22 C60 2 100 42 150 22 S240 2 292 22"/>
+            <path id="thread-done" class="thread-done" d="M8 22 C60 2 100 42 150 22 S240 2 292 22"/>
+            <circle class="thread-knot" cx="8" cy="22" r="4"/>
+            <circle class="thread-knot end" cx="292" cy="22" r="4.5"/>
+            <path id="thread-heart" class="thread-heart" d="M0 8 C-11 0 -10 -9 -5 -9 C-2 -9 -0.5 -7 0 -5.5 C0.5 -7 2 -9 5 -9 C10 -9 11 0 0 8Z"/>
+          </svg>
+          <p class="thread-ends"><span id="thread-from"></span><span id="thread-to"></span></p>
+          <p id="milestone-text" class="milestone"></p>
+          <p id="milestone-after" class="muted"></p>
+        </div>
+
+        <section class="panel" aria-labelledby="meet-h">
+          <div class="panel-head">
+            <h2 id="meet-h">До встречи</h2>
+            <button type="button" class="btn btn-small" data-goto="settings" data-focus="set-meet">Изменить</button>
+          </div>
+          <div id="meet-timer" class="timer">
+            <div><b id="m-d">0</b><span id="m-dw">дней</span></div>
+            <div><b id="m-h">00</b><span id="m-hw">часов</span></div>
+            <div><b id="m-m">00</b><span id="m-mw">минут</span></div>
+            <div><b id="m-s">00</b><span id="m-sw">секунд</span></div>
+          </div>
+          <p id="meet-note" class="muted"></p>
+        </section>
+
+        <section aria-labelledby="moods-h">
+          <h2 id="moods-h">Настроение</h2>
+          <div class="moods">
+            <button type="button" id="mood-p1" class="mood who-p1">
+              <span class="mood-emoji"></span>
+              <span class="mood-name"></span>
+              <span class="mood-text"></span>
+              <span class="mood-time"></span>
+            </button>
+            <button type="button" id="mood-p2" class="mood who-p2">
+              <span class="mood-emoji"></span>
+              <span class="mood-name"></span>
+              <span class="mood-text"></span>
+              <span class="mood-time"></span>
+            </button>
+          </div>
+          <form id="mood-form" class="mood-editor" hidden>
+            <div id="emoji-grid" class="emoji-grid" role="radiogroup" aria-label="Эмодзи настроения"></div>
+            <input id="mood-text" maxlength="60" placeholder="Пара слов о настроении" aria-label="Пара слов о настроении">
+            <div class="row">
+              <button id="mood-cancel" type="button" class="btn">Отмена</button>
+              <button type="submit" class="btn btn-primary">Сохранить</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="ping">
+          <button type="button" id="ping-btn" class="ping-btn"><span aria-hidden="true">&#9829;&#xFE0E;</span> Подумал о тебе</button>
+          <dl class="ping-times">
+            <div class="who-p1"><dt data-name="p1"></dt><dd id="ping-p1"></dd></div>
+            <div class="who-p2"><dt data-name="p2"></dt><dd id="ping-p2"></dd></div>
+          </dl>
+        </section>
+
+        <section aria-labelledby="notes-h">
+          <h2 id="notes-h">Записка</h2>
+          <article class="slip">
+            <p id="note-text" class="hand"></p>
+            <div class="slip-meta">
+              <span id="note-meta"></span>
+              <button id="note-delete" type="button" class="del" aria-label="Удалить записку" hidden>✕</button>
+            </div>
+          </article>
+          <form id="note-form" class="note-form">
+            <textarea id="note-input" rows="2" maxlength="500" placeholder="Напиши что-нибудь тёплое" aria-label="Новая записка" required></textarea>
+            <button type="submit" class="btn btn-primary">Оставить записку</button>
+          </form>
+          <h3 id="feed-title" class="feed-title">Раньше</h3>
+          <ul id="note-feed" class="feed"></ul>
+        </section>
+      </section>
+
+      <!-- ---------- Вместе: вопрос дня и банка ---------- -->
+      <section id="tab-together" class="tab" hidden>
+        <section class="panel" aria-labelledby="q-h">
+          <h2 id="q-h">Вопрос дня</h2>
+          <p id="q-text" class="hand q-text"></p>
+          <div id="q-options" class="options"></div>
+          <p id="q-status" class="q-status" aria-live="polite"></p>
+          <p id="q-score" class="muted center"></p>
+        </section>
+
+        <section class="jar" aria-labelledby="jar-h">
+          <h2 id="jar-h">Банка тёплых слов</h2>
+          <svg class="jar-art" viewBox="0 0 120 130" aria-hidden="true">
+            <path class="jar-glass" d="M36 24h48c2 9 16 10 16 26v58c0 11-8 17-18 17H38c-10 0-18-6-18-17V50c0-16 14-17 16-26z"/>
+            <rect class="paper a" x="30" y="96" width="32" height="15" rx="3" transform="rotate(-14 46 103)"/>
+            <rect class="paper b" x="58" y="100" width="32" height="15" rx="3" transform="rotate(10 74 107)"/>
+            <rect class="paper b" x="34" y="76" width="30" height="14" rx="3" transform="rotate(18 49 83)"/>
+            <rect class="paper a" x="58" y="80" width="30" height="14" rx="3" transform="rotate(-24 73 87)"/>
+            <rect class="paper c" x="46" y="60" width="30" height="14" rx="3" transform="rotate(-6 61 67)"/>
+            <rect class="jar-lid" x="30" y="8" width="60" height="17" rx="6"/>
+            <path class="jar-shine" d="M29 56v42"/>
+          </svg>
+          <article id="jar-card" class="slip" hidden>
+            <p id="jar-text" class="hand"></p>
+            <div class="slip-meta"><span id="jar-meta"></span></div>
+          </article>
+          <button id="jar-btn" type="button" class="btn btn-primary">Достать карточку</button>
+          <form id="phrase-form" class="inline-form">
+            <input id="phrase-input" maxlength="200" placeholder="Своя фраза для банки" aria-label="Своя фраза для банки" required>
+            <button type="submit" class="btn">Положить</button>
+          </form>
+          <details class="phrases">
+            <summary id="phrase-count">Ваши фразы: 0</summary>
+            <ul id="phrase-list" class="feed"></ul>
+          </details>
+        </section>
+      </section>
+
+      <!-- ---------- Хочу с тобой ---------- -->
+      <section id="tab-wishes" class="tab" hidden>
+        <div>
+          <h2>Хочу с тобой</h2>
+          <p id="wish-progress" class="muted"></p>
+        </div>
+        <form id="wish-form" class="wish-form">
+          <input id="wish-input" maxlength="120" placeholder="Например, каток в субботу" aria-label="Что хочется сделать" required>
+          <select id="wish-cat" aria-label="Категория">
+            <option value="date">💞 Свидание</option>
+            <option value="movie">🎬 Фильм</option>
+            <option value="place">📍 Место</option>
+            <option value="other">✨ Другое</option>
+          </select>
+          <button type="submit" class="btn btn-primary">Добавить</button>
+        </form>
+        <div id="wish-filters" class="chips" role="group" aria-label="Показать">
+          <button type="button" class="chip" data-filter="all" aria-pressed="true">Всё</button>
+          <button type="button" class="chip" data-filter="date" aria-pressed="false">Свидания</button>
+          <button type="button" class="chip" data-filter="movie" aria-pressed="false">Фильмы</button>
+          <button type="button" class="chip" data-filter="place" aria-pressed="false">Места</button>
+          <button type="button" class="chip" data-filter="other" aria-pressed="false">Другое</button>
+        </div>
+        <ul id="wish-list" class="wishes"></ul>
+        <p id="wish-empty" class="muted center"></p>
+      </section>
+
+      <!-- ---------- Настройки ---------- -->
+      <section id="tab-settings" class="tab" hidden>
+        <form id="settings-form" class="group">
+          <h2>Вы вдвоём</h2>
+          <label class="field">Имя в профиле 1
+            <input id="set-name1" maxlength="24" autocomplete="off">
+          </label>
+          <label class="field">Имя в профиле 2
+            <input id="set-name2" maxlength="24" autocomplete="off">
+          </label>
+          <label class="field">Вместе с
+            <input id="set-start" type="datetime-local">
+          </label>
+          <label class="field">Следующая встреча
+            <input id="set-meet" type="datetime-local">
+          </label>
+          <label class="field">Что запланировано
+            <input id="set-meet-title" maxlength="60" placeholder="Например, приезд в Брно">
+          </label>
+          <button type="submit" class="btn btn-primary">Сохранить</button>
+        </form>
+
+        <div class="group">
+          <h2>Это устройство</h2>
+          <label class="field">Чьё устройство
+            <select id="set-role">
+              <option value="p1" data-name="p1">Профиль 1</option>
+              <option value="p2" data-name="p2">Профиль 2</option>
+            </select>
+          </label>
+          <div class="field">Тема
+            <div class="segmented" role="group" aria-label="Тема">
+              <button type="button" data-theme-set="light">Светлая пастельная</button>
+              <button type="button" data-theme-set="dark">Тёмная уютная</button>
+            </div>
+          </div>
+          <button id="change-pin" type="button" class="btn">Сменить PIN</button>
+          <button id="install-btn" type="button" class="btn" hidden>Добавить на главный экран</button>
+          <p id="ios-hint" class="muted" hidden>Чтобы добавить на экран iPhone: «Поделиться», затем «На экран „Домой“».</p>
+          <button id="sign-out" type="button" class="btn" hidden>Отключить это устройство</button>
+        </div>
+
+        <div class="group">
+          <h2>Резервная копия</h2>
+          <p class="muted">Все общие данные в одном файле JSON.</p>
+          <button id="export-btn" type="button" class="btn">Скачать копию</button>
+          <button id="import-btn" type="button" class="btn">Восстановить из файла</button>
+          <input id="import-file" type="file" accept="application/json,.json" hidden>
+        </div>
+
+        <p id="mode-info" class="muted center"></p>
+      </section>
+    </main>
+
+    <nav class="tabbar" aria-label="Разделы">
+      <button type="button" data-tab="home" aria-current="page"><span aria-hidden="true">🏠</span>Дом</button>
+      <button type="button" data-tab="together"><span aria-hidden="true">💌</span>Вместе</button>
+      <button type="button" data-tab="wishes"><span aria-hidden="true">✨</span>Хочу</button>
+      <button type="button" data-tab="settings"><span aria-hidden="true">⚙️</span>Настройки</button>
+    </nav>
+  </div>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+  <div id="hearts" aria-hidden="true"></div>
+</body>
+</html>
